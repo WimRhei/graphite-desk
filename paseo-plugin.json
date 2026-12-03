@@ -1,0 +1,16 @@
+{
+  "id": "paseo-local-ui",
+  "name": "Paseo Local UI",
+  "description": "A host-aware chat sidebar and the Graphite Blue theme, with typography and workspace appearance controls.",
+  "translations": {
+    "zh-CN": {
+      "name": "Paseo 本地界面",
+      "description": "按主机区分项目的会话侧栏、石墨蓝主题，以及排版和工作区外观设置。"
+    }
+  },
+  "icon": "assets/icon.png",
+  "media": ["assets/graphite-blue.png"],
+  "requirements": {
+    "paseo": ">=0.18.2"
+  }
+}
