@@ -1,11 +1,11 @@
 {
   "id": "paseo-local-ui",
   "name": "Graphite Desk",
-  "description": "See chats across your machines in one sidebar, with Graphite Blue and typography controls.",
+  "description": "A modern desktop UI for Paseo with a cleaner composer, adjustable typography, and the Graphite Blue theme.",
   "translations": {
     "zh-CN": {
       "name": "石墨工作台",
-      "description": "在一个侧栏里查看各台机器的会话，并自定义石墨蓝主题和排版。"
+      "description": "为 Paseo 带来现代化桌面界面，重新打磨聊天输入框、正文排版、侧栏和石墨蓝主题。"
     }
   },
   "icon": "assets/icon.png",

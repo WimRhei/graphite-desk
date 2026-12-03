@@ -1,6 +1,6 @@
 # Graphite Desk
 
-Graphite Desk combines a host-aware chat sidebar with the Graphite Blue theme and desktop typography controls.
+Graphite Desk gives Paseo a modern desktop interface with a cleaner composer, consistent typography, quieter status indicators, and the Graphite Blue dark theme. The sidebar groups projects by host and brings pinning and archiving into the chat list.
 
 ## Setup
 
