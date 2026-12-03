@@ -1,8 +1,8 @@
 {
   "name": "paseo-local-ui",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
-  "description": "A host-aware chat sidebar and the Graphite Blue theme for Paseo.",
+  "description": "See chats across your machines in one sidebar, with Graphite Blue and typography controls.",
   "license": "MIT",
   "repository": {
     "type": "git",

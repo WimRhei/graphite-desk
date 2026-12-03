@@ -1,4 +1,4 @@
-Paseo Local UI combines a host-aware chat sidebar with the Graphite Blue dark theme. A project appears separately on each host. Related agents can be nested, chats can be pinned or archived, and hidden projects can be restored in the sidebar settings.
+Graphite Desk combines a host-aware chat sidebar with the Graphite Blue dark theme. A project appears separately on each host. Related agents can be nested, chats can be pinned or archived, and hidden projects can be restored in the sidebar settings.
 
 Select **Tree Sidebar (Local)** in Settings → Sidebar and **Graphite Blue** in Settings → Appearance. The interface typography page offers font size, weight and proportional or terminal-style replies. The detailed appearance changes, including the composer and status indicators, apply on desktop and web. Paseo 0.18.2 or later is required. Git on the daemon host enables worktree badges. AI rename uses the separately installed Custom Title plugin and its configured model.
 
