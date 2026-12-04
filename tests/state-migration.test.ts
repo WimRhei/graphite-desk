@@ -9,33 +9,35 @@ import { getProjectOrder, setProjectOrder } from "../shared/project-order.ts";
 const oldData = '{"order":["old"],"nodes":{"group":["child"]}}';
 const newData = '{"order":["new"],"nodes":{}}';
 
-for (const scenario of ["migrate", "existing", "empty"] as const) {
+for (const scenario of ["rename", "migrate", "existing", "empty"] as const) {
   test(`project order migration: ${scenario}`, async () => {
     const home = await mkdtemp(join(tmpdir(), "tree-sidebar-order-"));
     const previous = process.env.PASEO_HOME;
     process.env.PASEO_HOME = home;
     try {
-      const legacy = join(home, "nested-agents", "project-order.json");
-      const current = join(home, "paseo-local-ui", "project-order.json");
+      const legacyDir = scenario === "rename" ? "paseo-local-ui" : "nested-agents";
+      const legacy = join(home, legacyDir, "project-order.json");
+      const current = join(home, "graphite-desk", "project-order.json");
       if (scenario !== "empty") {
-        await mkdir(join(home, "nested-agents"));
+        await mkdir(join(home, legacyDir));
         await writeFile(legacy, oldData);
       }
       if (scenario === "existing") {
-        await mkdir(join(home, "paseo-local-ui"));
+        await mkdir(join(home, "graphite-desk"));
         await writeFile(current, newData);
       }
       const { registerProjectOrder } = await import(`../server/project-order.ts?scenario=${scenario}`);
       const handlers = new Map();
       registerProjectOrder({ handle: (rpc: unknown, handler: unknown) => handlers.set(rpc, handler) } as never);
       const result = await handlers.get(getProjectOrder)({});
-      assert.deepEqual(result, scenario === "migrate" ? { ...JSON.parse(oldData), hiddenProjects: [] } : scenario === "existing" ? { ...JSON.parse(newData), hiddenProjects: [] } : { order: [], nodes: {}, hiddenProjects: [] });
+      const data = scenario === "existing" ? JSON.parse(newData) : scenario === "empty" ? { order: [], nodes: {} } : JSON.parse(oldData);
+      assert.deepEqual(result, { ...data, hiddenProjects: [] });
       if (scenario === "empty") {
         await assert.rejects(readFile(current), { code: "ENOENT" });
         await handlers.get(setProjectOrder)({ order: ["first"] });
         assert.deepEqual(JSON.parse(await readFile(current, "utf8")), { order: ["first"], nodes: {}, hiddenProjects: [] });
       } else {
-        assert.equal(await readFile(current, "utf8"), scenario === "migrate" ? oldData : newData);
+        assert.equal(await readFile(current, "utf8"), scenario === "existing" ? newData : oldData);
         assert.equal(await readFile(legacy, "utf8"), oldData);
       }
     } finally {
@@ -51,8 +53,8 @@ test("project order: a file with hiddenProjects keeps it through reads and order
   const previous = process.env.PASEO_HOME;
   process.env.PASEO_HOME = home;
   try {
-    const current = join(home, "paseo-local-ui", "project-order.json");
-    await mkdir(join(home, "paseo-local-ui"));
+    const current = join(home, "graphite-desk", "project-order.json");
+    await mkdir(join(home, "graphite-desk"));
     const hidden = [{ hostId: "srv_a", projectId: "p1" }];
     await writeFile(current, JSON.stringify({ order: ["o"], nodes: {}, hiddenProjects: hidden }));
     const { registerProjectOrder } = await import(`../server/project-order.ts?scenario=${"hidden"}`);
@@ -87,7 +89,7 @@ test("state saved under the Atrium name is adopted by Tree Sidebar, ahead of the
     const handlers = new Map();
     registerProjectOrder({ handle: (rpc: unknown, handler: unknown) => handlers.set(rpc, handler) } as never);
     assert.deepEqual((await handlers.get(getProjectOrder)({})).order, ["from-atrium"]);
-    assert.equal(await readFile(join(home, "paseo-local-ui", "project-order.json"), "utf8"), atriumOrder);
+    assert.equal(await readFile(join(home, "graphite-desk", "project-order.json"), "utf8"), atriumOrder);
 
     const { createSidebarStateStore } = await import(`../server/sidebar-state.ts?scenario=${"from-atrium"}`);
     const store = createSidebarStateStore();

@@ -46,7 +46,7 @@ describe("project hide / unhide / remove", () => {
     root = realpathSync(mkdtempSync(join(tmpdir(), "tree-sidebar-project-hide-")));
     home = join(root, "home");
     mkdirSync(home);
-    store = join(home, "paseo-local-ui", "project-order.json");
+    store = join(home, "graphite-desk", "project-order.json");
     cliLog = join(root, "cli.log");
     // The store reads PASEO_HOME when it is first imported, so this must come before the import.
     process.env.PASEO_HOME = home;
@@ -65,7 +65,7 @@ describe("project hide / unhide / remove", () => {
     clearOwnHostId();
     rmSync(cliLog, { force: true });
     rmSync(join(home, "server-id"), { force: true });
-    rmSync(join(home, "paseo-local-ui"), { recursive: true, force: true });
+    rmSync(join(home, "graphite-desk"), { recursive: true, force: true });
   });
   after(() => {
     for (const key of Object.keys(process.env)) if (!(key in savedEnv)) delete process.env[key];
@@ -158,7 +158,7 @@ describe("project hide / unhide / remove", () => {
   });
 
   test("a file from before hiding existed loads with no hidden projects; broken entries are dropped", async () => {
-    mkdirSync(join(home, "paseo-local-ui"), { recursive: true });
+    mkdirSync(join(home, "graphite-desk"), { recursive: true });
     writeFileSync(store, JSON.stringify({ order: ["a"], nodes: {} }));
     assert.deepEqual(await getOrder(), { order: ["a"], nodes: {}, hiddenProjects: [] });
     writeFileSync(store, JSON.stringify({ order: [], nodes: {}, hiddenProjects: [

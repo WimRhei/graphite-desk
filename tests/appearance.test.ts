@@ -12,6 +12,7 @@ interface Stylesheet {
 test("one stylesheet covers the chat and panels and is removed on unload", () => {
   const styles = new Map<string, Stylesheet>();
   const storage = new Map<string, string>();
+  storage.set("paseo-local-ui.chat-typography", JSON.stringify({ size: "16.5", weight: "medium", font: "reading" }));
   const document = {
     getElementById: (id: string) => styles.get(id),
     createElement() {
@@ -30,6 +31,7 @@ test("one stylesheet covers the chat and panels and is removed on unload", () =>
 
   const first = appearance.addChatTypography("#292929", "#2e2e2e");
   assert.ok(first);
+  assert.equal(first.read().size, "16.5");
   const [stylesheet] = styles.values();
   assert.ok(stylesheet);
   assert.match(stylesheet.textContent, /workspace-explorer-sidebar/);

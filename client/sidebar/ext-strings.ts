@@ -1,7 +1,7 @@
 import { defineTranslations } from "@getpaseo/plugin/client";
 
 const en = {
-  settingsTitle: "Tree Sidebar",
+  settingsTitle: "Graphite Desk",
   settingsSectionLayout: "Layout & Density",
   settingsSectionHighlight: "Selection & Focus",
   settingsSectionBehavior: "Tree & Sorting",
@@ -39,7 +39,7 @@ const en = {
   showPinnedSection: "Show pinned section",
   showPinnedSectionHint: "Display pinned sessions at the top of the sidebar.",
   resetDefaults: "Reset sidebar settings",
-  resetDefaultsHint: "Restore all Tree Sidebar layout and behavior options to defaults.",
+  resetDefaultsHint: "Restore all Graphite Desk layout and behavior options to defaults.",
   resetAction: "Reset",
   resetSuccess: "Sidebar settings restored to defaults",
   saveFailed: "Failed to save sidebar settings",
@@ -158,7 +158,7 @@ const en = {
 };
 
 const zhCN: typeof en = {
-  settingsTitle: "Tree Sidebar",
+  settingsTitle: "石墨工作台",
   settingsSectionLayout: "布局与密度",
   settingsSectionHighlight: "选中与焦点高亮",
   settingsSectionBehavior: "树形与排序行为",
@@ -196,7 +196,7 @@ const zhCN: typeof en = {
   showPinnedSection: "显示顶部置顶区",
   showPinnedSectionHint: "将已置顶的会话固定显示在侧边栏最上方。",
   resetDefaults: "恢复侧边栏默认设置",
-  resetDefaultsHint: "将所有 Tree Sidebar 布局、间距和行为选项重置为默认值。",
+  resetDefaultsHint: "将所有 石墨工作台 布局、间距和行为选项重置为默认值。",
   resetAction: "恢复默认",
   resetSuccess: "已恢复侧边栏默认设置",
   saveFailed: "保存侧边栏设置失败",

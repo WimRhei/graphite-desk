@@ -13,15 +13,17 @@ export type ChatTypography = {
 };
 
 const defaultTypography: ChatTypography = { size: "15", weight: "bold", font: "reading" };
-const storageKey = "paseo-local-ui.chat-typography";
-const previousStorageKey = "graphite-blue-theme.chat-typography";
-const stylesheetId = "paseo-local-ui-appearance";
+const storageKey = "graphite-desk.chat-typography";
+const previousStorageKey = "paseo-local-ui.chat-typography";
+const themeStorageKey = "graphite-blue-theme.chat-typography";
+const stylesheetId = "graphite-desk-appearance";
+const previousStylesheetId = "paseo-local-ui-appearance";
 const terminalFont = '"MesloLGS Nerd Font Mono", Menlo, "PingFang SC", monospace';
 
 export function addChatTypography(raised: string, control: string) {
   const { Platform } = require("react-native");
   if (Platform.OS !== "web" || typeof document === "undefined") return null;
-  if (document.getElementById(stylesheetId)) return null;
+  if (document.getElementById(stylesheetId) || document.getElementById(previousStylesheetId)) return null;
 
   const stylesheet = document.createElement("style");
   stylesheet.id = stylesheetId;
@@ -70,7 +72,10 @@ export function addChatTypography(raised: string, control: string) {
   let values = defaultTypography;
   try {
     const saved: Partial<ChatTypography> | null = JSON.parse(
-      localStorage.getItem(storageKey) ?? localStorage.getItem(previousStorageKey) ?? "null",
+      localStorage.getItem(storageKey) ??
+        localStorage.getItem(previousStorageKey) ??
+        localStorage.getItem(themeStorageKey) ??
+        "null",
     );
     values = {
       size: fontSizes.find((size) => size === saved?.size) ?? defaultTypography.size,

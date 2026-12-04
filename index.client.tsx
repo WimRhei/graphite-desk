@@ -8,13 +8,13 @@ import { registerAppearance } from "./client/appearance/register";
 export default function contribute(client: PluginClientContext) {
   const removeSidebar = client.addSidebarView({
     id: "tree-sidebar-local",
-    title: "Tree Sidebar (Local)",
+    title: "Graphite Desk",
     description: sidebarText.message("viewDescription"),
     Component: NestedSidebar,
   });
   const removeSettings = client.addSettingsScreen({
     id: "tree-sidebar-settings",
-    title: "Tree Sidebar (Local)",
+    title: "Graphite Desk Sidebar",
     icon: "SlidersHorizontal",
     Component: SidebarSettingsScreen,
   });
