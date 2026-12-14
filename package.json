@@ -1,6 +1,6 @@
 {
   "name": "graphite-desk",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "description": "A modern desktop UI for Paseo with a cleaner composer, adjustable typography, and the Graphite Blue theme.",
   "license": "MIT",
