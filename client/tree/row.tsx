@@ -6,7 +6,7 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { type TreeNode } from "../../shared/tree";
 import { HOVER_ACTIONS, type HoverAction } from "../../shared/sidebar-settings";
 import { type NodeDescendantSummary } from "../../shared/sidebar-perf";
-import { ROW, SESSION_ROW_RADIUS, selectionColors, withAlpha } from "../look";
+import { ROW, SESSION_ICON_SLOT, SESSION_ROW_RADIUS, selectionColors, withAlpha } from "../look";
 import { ContextMenuArea, type ContextMenuItem } from "../sidebar/context-menu";
 import { extText } from "../sidebar/ext-strings";
 import { type SelectionModifiers } from "../../shared/sidebar-selection";
@@ -180,6 +180,7 @@ export function useSessionTitleRef(title: string | undefined) {
 export function Row({
   depth,
   active,
+  expanded,
   selected = false,
   onToggleSelect,
   label,
@@ -192,6 +193,7 @@ export function Row({
 }: {
   depth: number;
   active: boolean;
+  expanded?: boolean;
   selected?: boolean;
   onToggleSelect?: () => void;
   label: string;
@@ -226,7 +228,7 @@ export function Row({
       ref={titleRef}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ selected: selected || active }}
+      accessibilityState={{ selected: selected || active, expanded }}
       onPress={ctx.guard((e: GestureResponderEvent) => onPress(e))}
       // Desktop rows use right-click & hover buttons; compact layouts open the unified menu on long-press.
       onLongPress={onLongPress && ctx.compact ? onLongPress : undefined}
@@ -335,7 +337,7 @@ export function RowCapsule({
   const tone = shown ? null : needs > 0 ? "needs" : failed > 0 ? "failed" : null;
   const bg = tone === "needs" ? p.warningTint : tone === "failed" ? p.dangerTint : p.hover;
   const muted = tone === "needs" ? p.warning : tone === "failed" ? p.danger : p.muted;
-  const lead = needs > 0 ? { n: needs, color: p.warning } : busy > 0 ? { n: busy, color: p.running } : null;
+  const lead = needs > 0 ? { n: needs, color: p.warning } : busy > 0 ? { n: busy, color: p.muted } : null;
   const num = { fontSize: 11, lineHeight: 14, fontVariant: ["tabular-nums" as const] };
   return (
     <Pressable
@@ -513,7 +515,7 @@ export function titleStyle(ctx: Ctx, emphasized: boolean, active = false) {
 
 export function Glyph({ name, ctx }: { name: string; ctx: Ctx }) {
   return (
-    <View style={{ width: 16, height: ctx.g.titleLine, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: SESSION_ICON_SLOT, height: ctx.g.titleLine, alignItems: "center", justifyContent: "center" }}>
       <Icon name={name} size={14} color={ctx.p.muted} />
     </View>
   );

@@ -104,6 +104,39 @@ export function visibleRootsForProject(
   );
 }
 
+export const PROJECT_PREVIEW_SIZE = 5;
+
+export function projectOverflowKey(projectKey: string): string {
+  return `project-more:${projectKey}`;
+}
+
+export function projectRootSections(
+  roots: readonly TreeNode[],
+  activePath: ActivePath,
+  isInactive: (key: string) => boolean,
+  expanded: boolean,
+) {
+  const primary: TreeNode[] = [];
+  const inactive: TreeNode[] = [];
+  let activeRoot = -1;
+  for (const node of roots) {
+    const active = node.key === activePath.activeNodeKey || activePath.ancestorNodes.has(node.key);
+    if (!active && isInactive(node.key)) {
+      inactive.push(node);
+      continue;
+    }
+    if (active) activeRoot = primary.length;
+    primary.push(node);
+  }
+  const overflow = primary.splice(PROJECT_PREVIEW_SIZE);
+  if (!expanded && activeRoot >= PROJECT_PREVIEW_SIZE) {
+    const active = overflow.splice(activeRoot - PROJECT_PREVIEW_SIZE, 1)[0];
+    overflow.unshift(primary.pop()!);
+    primary.push(active);
+  }
+  return { primary, overflow, inactive };
+}
+
 /**
  * When a node is open, all its children show.
  * When collapsed, only child subtrees on the active path show (if keepActiveVisible is enabled).

@@ -4,6 +4,8 @@ import { defineTranslations } from "@getpaseo/plugin/client";
 
 const en = {
   inactiveGroup: "Inactive ({{n}})",
+  expandProjectSessions: "Show more",
+  collapseProjectSessions: "Show less",
   renameAgentHint: "Paseo shows this name on the session's tab. It can't be empty.",
   renameOtherHost: "Only sessions on this plugin's own host can be renamed.",
   pointerShow: "Show these sessions",
@@ -86,6 +88,8 @@ const en = {
 
 const zhCN = {
   inactiveGroup: "不活跃（{{n}}）",
+  expandProjectSessions: "展开显示",
+  collapseProjectSessions: "收起",
   renameAgentHint: "Paseo 会在会话标签上显示这个名字，不能为空。",
   renameOtherHost: "只能改名本插件所在主机上的会话。",
   pointerShow: "展开这些会话",

@@ -21,6 +21,7 @@ import {
 import {
   computeActivePath,
   countAllDescendants,
+  projectRootSections,
   sortTreeNodesByMode,
   visibleChildrenForNode,
   visibleRootsForProject,
@@ -155,6 +156,23 @@ test("active path preservation reveals only active branch through collapsed proj
   // Turning off keepActiveVisible hides everything when collapsed.
   assert.deepEqual(visibleRootsForProject(sampleTree[0], false, active, false), []);
   assert.equal(countAllDescendants(sampleTree[0].roots[0]), 3);
+});
+
+test("project preview shows five rows and keeps the active branch visible", () => {
+  const roots: TreeNode[] = Array.from({ length: 8 }, (_, index) => ({
+    kind: "workspace",
+    key: `ws:${index}`,
+    agentKey: `ag:${index}`,
+    children: index === 6 ? [{ kind: "agent", key: "active", ownsWorkspace: false, children: [] }] : [],
+  }));
+  const active = computeActivePath([{ projectKey: "project", roots }], "ws:6", "active");
+  const inactive = (key: string) => key === "ws:7";
+  const closed = projectRootSections(roots, active, inactive, false);
+  assert.deepEqual(closed.primary.map((node) => node.key), ["ws:0", "ws:1", "ws:2", "ws:3", "ws:6"]);
+  assert.deepEqual(closed.overflow.map((node) => node.key), ["ws:4", "ws:5"]);
+  assert.deepEqual(closed.inactive.map((node) => node.key), ["ws:7"]);
+  const opened = projectRootSections(roots, active, inactive, true);
+  assert.deepEqual([...opened.primary, ...opened.overflow].map((node) => node.key), roots.slice(0, 7).map((node) => node.key));
 });
 
 test("last_prompt vs last_activity vs manual sorting", () => {

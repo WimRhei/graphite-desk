@@ -35,7 +35,14 @@ test("one stylesheet covers the chat and panels and is removed on unload", () =>
   const [stylesheet] = styles.values();
   assert.ok(stylesheet);
   assert.match(stylesheet.textContent, /workspace-explorer-sidebar/);
-  assert.match(stylesheet.textContent, /border-width: 3px;\s*animation-duration: 3s/);
+  assert.match(stylesheet.textContent, /--graphite-ring-width: 2px;/);
+  assert.match(stylesheet.textContent, /--graphite-ring-size: 12px;/);
+  assert.match(stylesheet.textContent, /width: var\(--graphite-ring-size\) !important;\s*height: var\(--graphite-ring-size\) !important;/);
+  assert.match(stylesheet.textContent, /border: var\(--graphite-ring-width\) solid/);
+  assert.match(stylesheet.textContent, /stroke-width: var\(--graphite-ring-width\);\s*vector-effect: non-scaling-stroke/);
+  assert.match(stylesheet.textContent, /animation-duration: 3s/);
+  assert.match(stylesheet.textContent, /stroke: var\(--colors-foreground-muted, #b3b3b3\) !important/);
+  assert.doesNotMatch(stylesheet.textContent, /data-pl-/);
   assert.doesNotMatch(stylesheet.textContent, /\[\s*style\b/i);
   assert.equal(appearance.addChatTypography("#292929", "#2e2e2e"), null);
   assert.equal(styles.size, 1);

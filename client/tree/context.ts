@@ -152,7 +152,6 @@ export interface Ctx {
   isChatProject(projectKey: string): boolean;
   /** A project's top-level row with nothing active in it, or under it, for `olderAfterDays`; it
    *  folds into the project's "Inactive" group (see `olderSessions`). */
-  isOlderRoot(nodeKey: string): boolean;
   /** The row briefly highlighted after a jump to it (a pointer row's root); null otherwise. */
   flashKey: string | null;
   /** Opens the project, highlights the row and scrolls it into view. */

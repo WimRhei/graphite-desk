@@ -25,7 +25,16 @@ import {
   type TreeNode,
 } from "../shared/tree";
 import { computeGeometry } from "../shared/sidebar-settings";
-import { computeActivePath, latestActivityDay, parseTimestampMs, sortTreeNodesByMode } from "../shared/sidebar-logic";
+import {
+  PROJECT_PREVIEW_SIZE,
+  computeActivePath,
+  latestActivityDay,
+  parseTimestampMs,
+  projectOverflowKey,
+  projectRootSections,
+  sortTreeNodesByMode,
+  visibleRootsForProject,
+} from "../shared/sidebar-logic";
 import {
   PROJECT_INDICATOR_SEP,
   computeDescendantSummaries,
@@ -671,11 +680,12 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
         const next = placeAt(shown.map(rootOf), sectionSaved(baseOrder, host), rootOf(target.key), land.at);
         order.save(reorderSection(baseOrder, next, host, hiddenRoots));
       } else {
-        // Only the children shown now: archived sessions do not come back, so they need no place.
-        order.saveNodes(target.group, placeAt(shown, [], target.key, land.at));
+        // Roots beyond the project preview still need their relative order.
+        const roots = blocks.find((block) => rootGroup(block.projectKey) === target.group)?.roots;
+        order.saveNodes(target.group, placeAt(shown, roots?.map((node) => node.key) ?? [], target.key, land.at));
       }
     },
-    [landing, hostOf, order, baseOrder, rootOf, hiddenRoots, stopTimer],
+    [landing, hostOf, order, baseOrder, rootOf, hiddenRoots, stopTimer, blocks, rootGroup],
   );
   const dropMark = useMemo((): DropMark | null => {
     if (!drag) return null;
@@ -815,10 +825,34 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
   const rowDescriptorsRef = useRef(new Map<string, SelectedRowDescriptor>());
   const [descriptorTick, setDescriptorTick] = useState(0);
 
-  const visibleRowKeys = useMemo(
-    () => flattenVisibleRowKeys(blocks, isProjectOpen, collapse.isNodeOpen, activePath, settings.keepActiveVisibleWhenCollapsed),
-    [blocks, isProjectOpen, collapse.isNodeOpen, activePath, settings.keepActiveVisibleWhenCollapsed],
-  );
+  const projectSections = useMemo(() => blocks.map((project) => {
+    const { projectKey } = project;
+    const open = isProjectOpen(projectKey);
+    const expanded = collapse.isGroupOpen(projectOverflowKey(projectKey));
+    const roots = visibleRootsForProject(project, open, activePath, settings.keepActiveVisibleWhenCollapsed);
+    const { primary, overflow, inactive: older } = projectRootSections(
+      roots,
+      activePath,
+      (key) => open && isOlderRoot(key) && !isLevelPinned(key),
+      expanded,
+    );
+    // General's empty workspaces are chats that haven't started.
+    const idle = open && !isChatProject(projectKey) ? project.idle : undefined;
+    const inactive = idle?.length ? [...older, ...idle] : older;
+    const inactiveOpen = settings.olderSessions === "off" || collapse.isGroupOpen(`idle:${projectKey}`);
+    return { primary, overflow, inactive, expanded, inactiveOpen };
+  }), [blocks, isProjectOpen, collapse.isGroupOpen, activePath, settings.keepActiveVisibleWhenCollapsed,
+    settings.olderSessions, isOlderRoot, isLevelPinned, isChatProject]);
+  const visibleRowKeys = useMemo(() => flattenVisibleRowKeys(
+    blocks.map(({ projectKey }, i) => {
+      const { primary, overflow, inactive, expanded, inactiveOpen } = projectSections[i];
+      return { projectKey, roots: [...primary, ...(expanded ? overflow : []), ...(inactiveOpen ? inactive : [])] };
+    }),
+    isProjectOpen,
+    collapse.isNodeOpen,
+    activePath,
+    settings.keepActiveVisibleWhenCollapsed,
+  ), [blocks, projectSections, isProjectOpen, collapse.isNodeOpen, activePath, settings.keepActiveVisibleWhenCollapsed]);
   const visibleRowKeysRef = useRef(visibleRowKeys);
   visibleRowKeysRef.current = visibleRowKeys;
 
@@ -1027,12 +1061,21 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
   }, []);
   const reveal = useCallback(
     (projectKey: string, rowKey: string) => {
-      if (!isProjectOpen(projectKey)) toggleProject(projectKey);
+      const open = isProjectOpen(projectKey);
+      if (!open) toggleProject(projectKey);
+      const projectIndex = blocks.findIndex((block) => block.projectKey === projectKey);
+      if (projectIndex >= 0) {
+        const { expanded, overflow } = projectSections[projectIndex];
+        const hiddenRoots = open ? overflow : blocks[projectIndex].roots.slice(PROJECT_PREVIEW_SIZE);
+        if (!expanded && hiddenRoots.some((node) => node.key === rowKey)) {
+          collapse.toggleGroup(projectOverflowKey(projectKey));
+        }
+      }
       setFlashKey(rowKey);
       if (flashTimer.current) clearTimeout(flashTimer.current);
       flashTimer.current = setTimeout(() => setFlashKey(null), FLASH_MS);
     },
-    [isProjectOpen, toggleProject],
+    [isProjectOpen, toggleProject, blocks, projectSections, collapse.toggleGroup],
   );
   const scrollToRow = useCallback((key: string) => {
     let head: View | null = null;
@@ -1090,7 +1133,6 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       isTopPinned,
       setTopPinned: collapse.setTopPinned,
       isChatProject,
-      isOlderRoot,
       flashKey,
       reveal,
       scrollToRow,
@@ -1148,7 +1190,6 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
       isTopPinned,
       collapse.setTopPinned,
       isChatProject,
-      isOlderRoot,
       flashKey,
       reveal,
       scrollToRow,
@@ -1246,7 +1287,14 @@ export function NestedSidebar(view: PluginSidebarViewProps) {
         return (
           <Fragment key={project.projectKey}>
             {first ? <HostHeader hostId={host} first={i === 0} ctx={ctx} /> : null}
-            <ProjectBlock project={project} latestSession={latestProjectSessions.get(project.projectKey)} ctx={ctx} />
+            <ProjectBlock
+              project={project}
+              primary={projectSections[i].primary}
+              overflow={projectSections[i].overflow}
+              inactive={projectSections[i].inactive}
+              latestSession={latestProjectSessions.get(project.projectKey)}
+              ctx={ctx}
+            />
           </Fragment>
         );
       })}

@@ -2,12 +2,16 @@
 // workspace's row stands for takes the same name, so Paseo's tabs agree with the sidebar. A manual
 // rename in Tree Sidebar already sets both; this covers the titles the AI writes on its own.
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { RETITLE_REQUEST_META_KEY } from "../shared/retitle-signal";
 import { renameAgentOnThisHost } from "./agent";
 
 /** Written by the title plugin with each title it generates. */
 export const GENERATED_AT_META_KEY = "paseo-custom-title.generatedAt";
+const EXPLICIT_TITLE_META_KEY = "tree-sidebar.explicitTitle";
 const PARENT_AGENT_ID_LABEL = "paseo.parent-agent-id";
 const MAX_NAME_LENGTH = 80;
+const INITIAL_PROMPT_TITLE_LENGTH = 60;
+const RETITLE_WINDOW_MS = 120_000;
 /** Paseo's largest page. */
 const PAGE_LIMIT = 200;
 const MAX_AGENT_PAGES = 20;
@@ -25,6 +29,7 @@ export interface FollowAgent {
   archivedAt?: string | null;
   background?: boolean;
   labels?: Record<string, string> | null;
+  metadata?: Record<string, unknown> | null;
 }
 
 export interface FollowWorkspace {
@@ -56,10 +61,23 @@ export function carrierAgent<A extends FollowAgent>(agents: readonly A[], worksp
 }
 
 /** The name to give the carrier, or null when it already has it or the title is unusable. */
-export function followName(workspace: FollowWorkspace, agent: FollowAgent | null): string | null {
+export function followName(
+  workspace: FollowWorkspace,
+  agent: FollowAgent | null,
+  firstPrompt?: string,
+  requested = false,
+): string | null {
   const title = workspace.title?.trim().slice(0, MAX_NAME_LENGTH).trim();
-  if (!title || !agent || agent.title?.trim() === title) return null;
-  return title;
+  if (!title || !agent) return null;
+  const current = agent.title?.trim();
+  if (current === title) return null;
+  if (requested || !current) return title;
+  if (agent.metadata?.[EXPLICIT_TITLE_META_KEY]) return null;
+
+  // Paseo gives an unnamed agent a temporary title from its first prompt.
+  const firstLine = firstPrompt?.split(/\r?\n/).map((line) => line.trim()).find(Boolean);
+  const provisional = firstLine?.replace(/\s+/g, " ").slice(0, INITIAL_PROMPT_TITLE_LENGTH).trim();
+  return current === provisional ? title : null;
 }
 
 /**
@@ -69,12 +87,13 @@ export function followName(workspace: FollowWorkspace, agent: FollowAgent | null
  */
 export function createTitleFollower(rename: (agentId: string, name: string) => Promise<void> = renameAgentOnThisHost) {
   const stamps = new Map<string, string | null>();
+  const retitleRequests = new Map<string, number>();
   let started: Promise<void> | null = null;
   let release: (() => void) | null = null;
   let disposed = false;
   let startedAt = 0;
 
-  async function follow(paseo: PaseoApi, workspace: FollowWorkspace) {
+  async function follow(paseo: PaseoApi, workspace: FollowWorkspace, requested: boolean) {
     const agents: FollowAgent[] = [];
     let cursor: string | null = null;
     // The daemon pages at most 200; a few pages cover every live agent.
@@ -88,17 +107,39 @@ export function createTitleFollower(rename: (agentId: string, name: string) => P
       if (!cursor) break;
     }
     const agent = carrierAgent(agents, workspace.id);
-    const name = followName(workspace, agent);
-    if (agent && name) await rename(agent.id, name);
+    if (!agent) return;
+
+    const ref = paseo.agents.ref(agent.id);
+    let firstPrompt: string | undefined;
+    if (!requested && agent.title?.trim() && !agent.metadata?.[EXPLICIT_TITLE_META_KEY]) {
+      const { entries } = await ref.timeline.refetch({ direction: "after", limit: 30 });
+      for (const { item } of entries ?? []) {
+        if (item.type === "user_message" && item.text.trim()) {
+          firstPrompt = item.text;
+          break;
+        }
+      }
+    }
+    if (!followName(workspace, agent, firstPrompt, requested)) return;
+    const current = (await ref.refresh())?.agent;
+    const name = followName(workspace, current ?? null, firstPrompt, requested);
+    if (name) await rename(agent.id, name);
   }
 
   function seen(paseo: PaseoApi, workspace: FollowWorkspace, initial: boolean) {
     const stamp = generatedStamp(workspace);
     const before = stamps.get(workspace.id);
     stamps.set(workspace.id, stamp);
+    const request = workspace.metadata?.[RETITLE_REQUEST_META_KEY];
+    if (!initial && (request || /^\/ai(?:\s|$)/i.test(workspace.title?.trim() ?? ""))) {
+      retitleRequests.set(workspace.id, Date.now());
+    }
     if (!stamp || stamp === before) return;
     if (initial && !(Date.parse(stamp) >= startedAt - START_GRACE_MS)) return;
-    follow(paseo, workspace).catch((error: unknown) => {
+    const requestedAt = retitleRequests.get(workspace.id);
+    retitleRequests.delete(workspace.id);
+    const requested = requestedAt !== undefined && Date.now() - requestedAt <= RETITLE_WINDOW_MS;
+    follow(paseo, workspace, requested).catch((error: unknown) => {
       console.warn("[tree-sidebar] could not give the agent its workspace's AI title:", error);
     });
   }
@@ -119,9 +160,13 @@ export function createTitleFollower(rename: (agentId: string, name: string) => P
           update: (message) => {
             if (message.type !== "workspace_update") return;
             const payload = message.payload as { kind: string; id?: string; workspace?: FollowWorkspace };
-            if (payload.kind === "remove" && payload.id) stamps.delete(payload.id);
-            // A workspace first seen now (new, or past the first page) counts only a fresh stamp.
-            else if (payload.kind === "upsert" && payload.workspace) seen(paseo, payload.workspace, !stamps.has(payload.workspace.id));
+            if (payload.kind === "remove" && payload.id) {
+              stamps.delete(payload.id);
+              retitleRequests.delete(payload.id);
+            } else if (payload.kind === "upsert" && payload.workspace) {
+              // A workspace first seen now (new, or past the first page) counts only a fresh stamp.
+              seen(paseo, payload.workspace, !stamps.has(payload.workspace.id));
+            }
           },
         });
         release = () => subscription.release();
@@ -153,6 +198,11 @@ interface SubscriptionLike {
 
 export function registerTitleFollow(server: PluginServerContext): () => void {
   const follower = createTitleFollower();
+  server.addHook("agent.create.before", async ({ request }) => {
+    if (request.config.title?.trim()) {
+      return { ...request, metadata: { ...request.metadata, [EXPLICIT_TITLE_META_KEY]: true } };
+    }
+  });
   // Titles are generated after a turn or for a new workspace; either hook brings the API.
   server.addHook("agent.turn.after", async (_event, { paseo }) => {
     void follower.start(paseo);

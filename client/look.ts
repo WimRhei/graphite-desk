@@ -14,6 +14,7 @@ export const TITLE_LINE = 20;
 /** Paseo's own row rhythm. gap: between rows; lineGap: between a row's title and meta lines. */
 export const ROW = { minHeight: 36, paddingVertical: 8, paddingRight: 10, gap: 2, lineGap: 4, radius: 8 } as const;
 export const SESSION_ROW_RADIUS = 10;
+export const SESSION_ICON_SLOT = 16;
 /** Project header: gap before its first session, and between project blocks. */
 export const PROJECT = { gapBelow: 4, blockGap: 12 } as const;
 /** rail: where depth-0 rows start (Paseo's rowIndented); step: each nesting level. */

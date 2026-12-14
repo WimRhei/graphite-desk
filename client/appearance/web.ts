@@ -60,11 +60,17 @@ export function addChatTypography(raised: string, control: string) {
   const outlineTick = `${outlineRail} [data-testid^="chat-outline-tick-"]`;
   const workingSlot = '[data-testid="turn-working-indicator"] > div > :first-child';
   const tabRing = '[role="progressbar"][aria-label="Agent running"]';
-  const sidebarAndBackgroundRings = ':is([data-testid="tree-sidebar-running"], [data-testid="background-work-segment-0"] > :first-child)';
-  const runningRing = `:is(${workingSlot}, ${sidebarAndBackgroundRings}, ${tabRing})`;
+  const subagentRow = '[data-testid^="subagents-track-row-"][role="menuitem"]';
+  // Running segments wrap the native ring frame. The other states are plain dots.
+  const subagentPillRing = '[data-testid^="subagents-track-header-segment-"] > :first-child:has(> div > div:nth-child(3))';
+  const slowRing = `:is([data-testid="tree-sidebar-running"], [data-testid="background-work-segment-0"] > :first-child, ${subagentPillRing}, ${subagentRow} ${tabRing})`;
+  const runningRing = `:is(${workingSlot}, ${slowRing}, ${tabRing})`;
   const workspaceTabs = '[data-testid="workspace-tabs-row"]';
-  const timelineSpinner = '[data-testid="agent-chat-scroll"] [role="progressbar"][aria-valuemax="1"] > div';
+  const timeline = '[data-testid="agent-chat-scroll"]';
+  const activitySpinner = '[role="progressbar"]:not([aria-valuenow])';
+  const timelineSpinner = `${timeline} ${activitySpinner} > div`;
   const workspaceTab = `${workspaceTabs} [data-testid^="workspace-tab-"][aria-selected]`;
+  const agentIconRow = `:is(${workspaceTab}, ${subagentRow})`;
   const tabScroll = '[data-testid="workspace-tabs-scroll"]';
   const tabItem = '[data-testid^="workspace-tab-"][aria-selected]';
   const hiddenTab = ':is([data-testid^="workspace-tab-agent_"], [data-testid^="workspace-tab-provider_subagent_"], [data-testid^="workspace-tab-draft_"], [data-testid^="workspace-tab-tab_"])';
@@ -97,6 +103,8 @@ export function addChatTypography(raised: string, control: string) {
       --graphite-chat-column-width: 740px;
       --graphite-divider-width: 0.5px;
       --graphite-divider-color: #2e2e2e;
+      --graphite-ring-size: 12px;
+      --graphite-ring-width: 2px;
     }
 
     @keyframes graphite-spin {
@@ -113,6 +121,79 @@ export function addChatTypography(raised: string, control: string) {
     ${tabScroll} ${tabItem}${hiddenTab},
     ${workspaceTabs}:has(${tabScroll} ${tabItem}${hiddenTab}):not(:has(${tabScroll} ${tabItem}:not(${hiddenTab}), ${tabRowControls})) {
       display: none !important;
+    }
+
+    /* Loading indicators also render in overlays outside the theme container. */
+    ${runningRing} {
+      width: 14px !important;
+      height: 14px !important;
+      min-width: 14px !important;
+      flex: none !important;
+      margin-left: 0 !important;
+      display: grid !important;
+      place-items: center;
+    }
+
+    ${runningRing} > * {
+      display: none !important;
+    }
+
+    ${runningRing}::before {
+      content: "";
+      box-sizing: border-box;
+      width: var(--graphite-ring-size);
+      height: var(--graphite-ring-size);
+      border: var(--graphite-ring-width) solid color-mix(in srgb, var(--colors-foreground-muted, #b3b3b3) 26%, transparent);
+      border-top-color: var(--colors-foreground-muted, #b3b3b3);
+      border-radius: 50%;
+      animation: graphite-spin 2s linear infinite;
+    }
+
+    ${slowRing}::before {
+      animation-duration: 3s;
+    }
+
+    ${agentIconRow} ${tabRing} {
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    ${agentIconRow} :has(> ${tabRing}) > :first-child:not(${tabRing}) {
+      visibility: hidden;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      ${runningRing}::before {
+        animation: none;
+      }
+      ${timelineSpinner} {
+        animation: none !important;
+      }
+    }
+
+    ${activitySpinner} svg circle:first-child:not(:only-child) {
+      stroke-opacity: 0.26;
+    }
+
+    ${timelineSpinner} {
+      width: var(--graphite-ring-size) !important;
+      height: var(--graphite-ring-size) !important;
+      animation-duration: 2s !important;
+    }
+
+    :is(${timeline}, ${input}) ${activitySpinner} svg {
+      overflow: visible;
+    }
+
+    ${activitySpinner} svg circle, svg${activitySpinner} circle {
+      stroke: var(--colors-foreground-muted, #b3b3b3) !important;
+      stroke-width: var(--graphite-ring-width);
+      vector-effect: non-scaling-stroke;
+    }
+
+    ${activitySpinner} svg, svg${activitySpinner} {
+      color: var(--colors-foreground-muted, #b3b3b3) !important;
     }
 
     @container style(--colors-surface1: ${raised}) and style(--colors-surface2: ${control}) {
@@ -136,6 +217,10 @@ export function addChatTypography(raised: string, control: string) {
         line-height: 1.4 !important;
       }
 
+      [data-testid="tree-sidebar-project-overflow-label"] {
+        --graphite-text-weight: 400;
+      }
+
       ${input} {
         --graphite-text-weight: ${Math.max(400, textWeight - 100)};
       }
@@ -154,64 +239,6 @@ export function addChatTypography(raised: string, control: string) {
       ${input} ${fastControl} :is(svg${fastStroke}, svg:has(${fastStroke})) :is(path, polygon) {
         fill: var(--colors-foreground) !important;
         stroke: var(--colors-foreground) !important;
-      }
-
-      ${runningRing} {
-        width: 14px !important;
-        height: 14px !important;
-        min-width: 14px !important;
-        flex: none !important;
-        margin-left: 0 !important;
-        display: grid !important;
-        place-items: center;
-      }
-
-      ${runningRing} > *,
-      html[data-pl-enabled="1"] ${workingSlot}[data-pl-slot="1"] > [data-pl-root="1"] {
-        display: none !important;
-      }
-
-      ${runningRing}::before {
-        content: "";
-        box-sizing: border-box;
-        width: 12px;
-        height: 12px;
-        border: 1.5px solid color-mix(in srgb, var(--colors-foreground-muted) 26%, transparent);
-        border-top-color: var(--colors-foreground-muted);
-        border-radius: 50%;
-        animation: graphite-spin 2s linear infinite;
-      }
-
-      ${sidebarAndBackgroundRings}::before {
-        border-width: 3px;
-        animation-duration: 3s;
-      }
-
-      ${workspaceTab} ${tabRing} {
-        inset: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-      }
-
-      ${workspaceTab} :has(> ${tabRing}) > :first-child:not(${tabRing}) {
-        visibility: hidden;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        ${runningRing}::before {
-          animation: none;
-        }
-        ${timelineSpinner} {
-          animation: none !important;
-        }
-      }
-
-      ${timelineSpinner} {
-        animation-duration: 2s !important;
-      }
-
-      [role="progressbar"][aria-valuemax="1"] svg {
-        color: var(--colors-foreground-muted) !important;
       }
 
       [data-testid="agent-chat-scroll"] {

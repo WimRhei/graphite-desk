@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { RETITLE_REQUEST_META_KEY } from "../shared/retitle-signal.ts";
 import {
   carrierAgent,
   createTitleFollower,
@@ -13,7 +14,7 @@ const agent = (id: string, workspaceId: string, createdAt: string, extra: Partia
   id,
   workspaceId,
   createdAt,
-  title: `title ${id}`,
+  title: null,
   ...extra,
 });
 
@@ -38,16 +39,19 @@ test("carrierAgent counts an agent whose parent is gone as a root", () => {
   assert.equal(carrierAgent(agents, "w1")?.id, "orphan");
 });
 
-test("followName skips a matching or empty title and caps the length", () => {
+test("followName preserves a chosen title and upgrades only an unnamed or provisional title", () => {
   const a = agent("a", "w1", "2026-11-01T00:00:00Z", { title: "Same" });
   assert.equal(followName({ id: "w1", title: " Same " }, a), null);
   assert.equal(followName({ id: "w1", title: "  " }, a), null);
   assert.equal(followName({ id: "w1", title: "New" }, null), null);
-  assert.equal(followName({ id: "w1", title: "New" }, a), "New");
-  assert.equal(followName({ id: "w1", title: "x".repeat(100) }, a)?.length, 80);
+  assert.equal(followName({ id: "w1", title: "New" }, a, "First prompt"), null);
+  assert.equal(followName({ id: "w1", title: "New" }, a, "\n Same \n Follow-up line"), "New");
+  const explicitlyNamed = { ...a, metadata: { "tree-sidebar.explicitTitle": true } };
+  assert.equal(followName({ id: "w1", title: "New" }, explicitlyNamed, "Same"), null);
+  assert.equal(followName({ id: "w1", title: "x".repeat(100) }, { ...a, title: null })?.length, 80);
 });
 
-function fakePaseo(initial: FollowWorkspace[], agents: FollowAgent[]) {
+function fakePaseo(initial: FollowWorkspace[], agents: FollowAgent[], prompt?: string) {
   let handlers: { snapshot(s: unknown): void; update(m: unknown): void } | null = null;
   const paseo = {
     workspaces: {
@@ -56,7 +60,13 @@ function fakePaseo(initial: FollowWorkspace[], agents: FollowAgent[]) {
         subscription: { subscribe: (h: typeof handlers) => (handlers = h), release: () => (handlers = null) },
       }),
     },
-    agents: { list: async () => ({ entries: agents.map((a) => ({ agent: a })) }) },
+    agents: {
+      list: async () => ({ entries: agents.map((a) => ({ agent: a })) }),
+      ref: (id: string) => ({
+        refresh: async () => ({ agent: agents.find((a) => a.id === id) }),
+        timeline: { refetch: async () => ({ entries: prompt ? [{ item: { type: "user_message", text: prompt } }] : [] }) },
+      }),
+    },
   };
   return {
     paseo: paseo as never,
@@ -75,6 +85,7 @@ test("the follower renames the carrier when a new AI title is stamped, and only 
   const fake = fakePaseo(
     [{ id: "w1", title: "Old title", metadata: old }],
     [agent("a1", "w1", "2026-11-01T00:00:00Z", { title: "first message" })],
+    "first message",
   );
   await follower.start(fake.paseo);
   await settle();
@@ -88,6 +99,27 @@ test("the follower renames the carrier when a new AI title is stamped, and only 
   await settle();
   await settle();
   assert.deepEqual(renames, [["a1", "AI title"]]);
+  follower.dispose();
+});
+
+test("automatic titles cannot overwrite 代理14, but an explicit AI retitle can", async () => {
+  const renames: string[] = [];
+  const follower = createTitleFollower(async (_id, name) => { renames.push(name); });
+  const fake = fakePaseo(
+    [{ id: "w1", title: "代理14" }],
+    [agent("a1", "w1", "2026-11-01T00:00:00Z", { title: "代理14" })],
+    "你是代理14，请裁定上报事项",
+  );
+  await follower.start(fake.paseo);
+  const metadata = { [GENERATED_AT_META_KEY]: new Date().toISOString() };
+  fake.upsert({ id: "w1", title: "代理14裁定E267退回", metadata });
+  await settle();
+  assert.deepEqual(renames, []);
+
+  fake.upsert({ id: "w1", title: "代理14", metadata: { ...metadata, [RETITLE_REQUEST_META_KEY]: { at: Date.now() } } });
+  fake.upsert({ id: "w1", title: "人工请求生成的标题", metadata: { [GENERATED_AT_META_KEY]: new Date(Date.now() + 10).toISOString() } });
+  await settle();
+  assert.deepEqual(renames, ["人工请求生成的标题"]);
   follower.dispose();
 });
 
@@ -140,6 +172,7 @@ test("the follower pages through every live agent", async () => {
       list: async () => ({ entries: [{ id: "w1", title: "t", metadata: {} }], subscription: { subscribe: (h: typeof handlers) => (handlers = h), release() {} } }),
     },
     agents: {
+      ref: (id: string) => ({ refresh: async () => ({ agent: pages.flatMap((page) => page.entries).find((entry) => entry.agent.id === id)?.agent }) }),
       list: async (options: { page: { cursor?: string } }) => {
         cursors.push(options.page.cursor);
         return pages[cursors.length - 1];

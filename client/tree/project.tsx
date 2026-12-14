@@ -4,9 +4,9 @@ import { Pressable, Text, View } from "react-native";
 import { useAgent, useHosts, useProject, useTranslation, useWorkspace, type AgentRef, type ProjectRef } from "@getpaseo/plugin/client";
 import { Icon, copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { type ProjectTree, type TreeNode, type TreePointer } from "../../shared/tree";
-import { visibleRootsForProject } from "../../shared/sidebar-logic";
+import { projectOverflowKey } from "../../shared/sidebar-logic";
 import { ProviderMark, StatusMark, agentBucket } from "../marks";
-import { hostColor, ROW, type Bucket } from "../look";
+import { hostColor, ROW, SESSION_ICON_SLOT, type Bucket } from "../look";
 import { chatText } from "../chat-strings";
 import { DeleteProjectModal, HideProjectModal, useDeleteProject, useHideProject } from "../hide-project";
 import { sidebarText } from "../sidebar-strings";
@@ -20,7 +20,6 @@ import {
   DragTargetContext,
   type Ctx,
   NO_POINTERS,
-  NO_NODES,
   IDLE_CONTINUES,
   EMPTY_MID_TRAIL,
 } from "./context";
@@ -65,52 +64,74 @@ export const HostHeader = memo(function HostHeader({ hostId, first, ctx }: { hos
 });
 
 /** A project header and its aligned session rows. */
-export const ProjectBlock = memo(function ProjectBlock({ project, latestSession, ctx }: { project: ProjectTree; latestSession?: AgentRef; ctx: Ctx }) {
+export const ProjectBlock = memo(function ProjectBlock({ project, primary, overflow, inactive, latestSession, ctx }: {
+  project: ProjectTree;
+  primary: readonly TreeNode[];
+  overflow: readonly TreeNode[];
+  inactive: readonly TreeNode[];
+  latestSession?: AgentRef;
+  ctx: Ctx;
+}) {
   const ref = ctx.projectRefs.get(project.projectKey);
   const open = ctx.isProjectOpen(project.projectKey);
   const { g } = ctx;
   const { t } = useTranslation(sidebarText);
   const pointers = open ? (project.pointers ?? NO_POINTERS) : NO_POINTERS;
-  const chat = ctx.isChatProject(project.projectKey);
-  // General's empty workspaces are chats never started (each new chat opens one): not worth a row.
-  const idle = open && !chat ? (project.idle ?? NO_NODES) : NO_NODES;
-  const shownRoots = visibleRootsForProject(project, open, ctx.activePath, ctx.settings.keepActiveVisibleWhenCollapsed);
-  // One "Inactive" group at the end of the project: sessions quiet for `olderAfterDays` (General
-  // only by default; never the open one or one pinned in its level), then empty workspaces.
-  const isOlder = (node: TreeNode) => {
-    return ctx.isOlderRoot(node.key) && node.key !== ctx.activePath.activeNodeKey && !ctx.activePath.ancestorNodes.has(node.key) && !ctx.isLevelPinned(node.key);
-  };
-  const older = open ? shownRoots.filter(isOlder) : NO_NODES;
-  const visibleRoots = older.length > 0 ? shownRoots.filter((node) => !isOlder(node)) : shownRoots;
-  const inactive = older.length > 0 && idle.length > 0 ? [...older, ...idle] : older.length > 0 ? older : idle;
+  const moreKey = projectOverflowKey(project.projectKey);
+  const moreOpen = ctx.isGroupOpen(moreKey);
+  const canExpand = overflow.length > 0;
   // The key the idle-workspaces group used, so a group someone opened stays open.
   const inactiveKey = `idle:${project.projectKey}`;
   const foldInactive = ctx.settings.olderSessions !== "off";
   const inactiveOpen = !foldInactive || ctx.isGroupOpen(inactiveKey);
-  const hasVisibleBody = visibleRoots.length > 0 || pointers.length > 0 || inactive.length > 0;
+  const hasVisibleBody = primary.length > 0 || pointers.length > 0 || inactive.length > 0;
   const projectsGroup = ctx.projectsGroup(project.projectKey);
   const target = useMemo(() => ({ group: projectsGroup, key: project.projectKey }), [projectsGroup, project.projectKey]);
   const group = ctx.rootGroup(project.projectKey);
   const projectPending = useKeyed(ctx.projectPendingPermissions, project.projectKey) ?? false;
   const hasPendingPermission = !open && projectPending;
   if (!ref) return null;
+  const renderRoot = (node: TreeNode, last: boolean) => (
+    <Node
+      key={node.key}
+      node={node}
+      group={group}
+      depth={0}
+      place={null}
+      trailContinues={EMPTY_LAST_TRAIL.continues}
+      trailLast={last}
+      ctx={ctx}
+    />
+  );
+  const isLastSection = pointers.length === 0 && inactive.length === 0;
+  const moreLabel = t(moreOpen ? "collapseProjectSessions" : "expandProjectSessions");
   return (
     <DragItem target={target} inset={0} paddingBottom={hasVisibleBody ? g.projectBlockGap : 2} ctx={ctx}>
       <DragTargetContext.Provider value={target}>
         <ProjectRow reference={ref} latestSession={latestSession} open={open} hasPendingPermission={hasPendingPermission} ctx={ctx} />
       </DragTargetContext.Provider>
-      {visibleRoots.map((node, i) => (
-        <Node
-          key={node.key}
-          node={node}
-          group={group}
-          depth={0}
-          place={null}
-          trailContinues={EMPTY_LAST_TRAIL.continues}
-          trailLast={i === visibleRoots.length - 1 && pointers.length === 0 && inactive.length === 0}
-          ctx={ctx}
-        />
-      ))}
+      {primary.map((node, i) => renderRoot(node, i === primary.length - 1 && !canExpand && isLastSection))}
+      {canExpand ? (
+        <Row depth={0} active={false} expanded={moreOpen} label={moreLabel} onPress={() => ctx.toggleGroup(moreKey)} ctx={ctx}>
+          {(hovered) => (
+            <>
+              <View pointerEvents="none" style={{ width: SESSION_ICON_SLOT }} />
+              <Text
+                testID="tree-sidebar-project-overflow-label"
+                numberOfLines={1}
+                style={{
+                  ...titleStyle(ctx, false),
+                  fontWeight: "400",
+                  opacity: hovered ? 0.9 : 0.64,
+                }}
+              >
+                {moreLabel}
+              </Text>
+            </>
+          )}
+        </Row>
+      ) : null}
+      {moreOpen ? overflow.map((node, i) => renderRoot(node, i === overflow.length - 1 && isLastSection)) : null}
       {pointers.map((pointer, i) => (
         <TrailContext.Provider key={pointer.key} value={i === pointers.length - 1 && inactive.length === 0 ? EMPTY_LAST_TRAIL : EMPTY_MID_TRAIL}>
           <PointerRow pointer={pointer} projectKey={project.projectKey} ctx={ctx} />

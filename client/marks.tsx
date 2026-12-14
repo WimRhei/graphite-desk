@@ -5,7 +5,7 @@ import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import { useTranslation } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import type { WorktreeInfo } from "../shared/project-rpc";
-import { ROW, TITLE_LINE, worktreeColor, type Bucket, type Palette, type WorktreeBadgeSpec } from "./look";
+import { ROW, SESSION_ICON_SLOT, TITLE_LINE, worktreeColor, type Bucket, type Palette, type WorktreeBadgeSpec } from "./look";
 import { providerMark } from "./provider-icons";
 import { sidebarText } from "./sidebar-strings";
 
@@ -105,7 +105,7 @@ export function ProviderMark({ provider, p }: { provider: string; p: Palette }) 
       accessible
       accessibilityLabel={provider}
       testID="tree-sidebar-provider"
-      style={{ width: 16, height: TITLE_LINE, alignItems: "center", justifyContent: "center" }}
+      style={{ width: SESSION_ICON_SLOT, height: TITLE_LINE, alignItems: "center", justifyContent: "center" }}
     >
       {mark ? (
         <Icon icon={{ svg: mark.svg }} size={15} color={mark.color ?? p.muted} />
